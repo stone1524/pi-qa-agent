@@ -1,0 +1,13 @@
+{
+  "name": "pi-ui-qa",
+  "private": true,
+  "version": "2.0.0",
+  "type": "module",
+  "pi": { "extensions": ["./extension.ts"] },
+  "dependencies": {
+    "fast-xml-parser": "^5.5.0",
+    "playwright-core": "1.66.1",
+    "pngjs": "7.0.0"
+  },
+  "scripts": { "test": "node --test" }
+}

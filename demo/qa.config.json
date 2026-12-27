@@ -1,0 +1,61 @@
+{
+  "version": 1,
+  "project": "任务清单 · 离线示例",
+  "checks": [
+    {
+      "id": "F01", "area": "functional", "level": "smoke",
+      "title": "空清单与标准输入的统计结果",
+      "command": ["node", "node-counts.mjs", "functional.test.mjs"],
+      "metrics": [
+        { "name": "passed", "min": 2, "unit": "条" },
+        { "name": "skipped", "min": 0, "max": 0, "unit": "条" }
+      ]
+    },
+    {
+      "id": "S01", "area": "security", "level": "ci",
+      "title": "正常输出和错误提示均不回显联系人",
+      "command": ["node", "node-counts.mjs", "security.test.mjs"],
+      "metrics": [
+        { "name": "passed", "min": 2, "unit": "条" },
+        { "name": "skipped", "min": 0, "max": 0, "unit": "条" }
+      ]
+    },
+    {
+      "id": "U01", "area": "usability", "level": "ci",
+      "title": "定位错误并按帮助示例成功重试",
+      "command": ["node", "node-counts.mjs", "usability.test.mjs"],
+      "metrics": [
+        { "name": "passed", "min": 1, "unit": "条" },
+        { "name": "skipped", "min": 0, "max": 0, "unit": "条" }
+      ]
+    },
+    {
+      "id": "R01", "area": "reliability", "level": "ci",
+      "title": "错误批次无部分输出，下次统计不受影响",
+      "command": ["node", "node-counts.mjs", "reliability.test.mjs"],
+      "metrics": [
+        { "name": "passed", "min": 2, "unit": "条" },
+        { "name": "skipped", "min": 0, "max": 0, "unit": "条" }
+      ]
+    },
+    {
+      "id": "P01", "area": "performance", "level": "ci",
+      "title": "解析、校验与汇总 1000 条任务，预热 20 次",
+      "command": ["node", "performance.mjs"], "timeoutSec": 30,
+      "metrics": [
+        { "name": "p95_ms", "min": 0, "max": 15, "unit": "ms" },
+        { "name": "samples", "min": 100, "unit": "次" }
+      ]
+    },
+    {
+      "id": "C01", "area": "compatibility", "level": "release",
+      "title": "核对目标平台与运行时",
+      "review": "核对目标 Windows 和 Linux 环境在 Node 22、24 上的测试记录，确认中文与空格路径输出。"
+    },
+    {
+      "id": "U02", "area": "usability", "level": "release",
+      "title": "首次使用者能否独立完成任务",
+      "review": "请首次使用者从帮助开始完成统计并纠正一次错误。记录是否成功、耗时及遇到的障碍。"
+    }
+  ]
+}

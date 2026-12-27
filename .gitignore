@@ -1,0 +1,20 @@
+# Installed dependencies and local environments
+node_modules/
+.env
+.env.*
+!.env.example
+*.local
+*.log
+.DS_Store
+Thumbs.db
+
+# QA runs contain local screenshots, generated cases, and test results
+.qa-auto/
+.qa-reports/
+proof/
+output/
+pi/checks/temp-rpc-*/
+playwright-report/
+test-results/
+coverage/
+*.zip

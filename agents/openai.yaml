@@ -1,0 +1,4 @@
+interface:
+  display_name: "AI 自动化测试"
+  short_description: "为项目接入多维度测试，运行回归、核对性能预算并生成验收报告"
+  default_prompt: "请用 $ai-qa 为当前项目接入并运行合并前测试，指出未覆盖的风险和需要人工核对的项目。"
