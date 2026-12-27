@@ -2,6 +2,7 @@
   "name": "pi-ui-qa",
   "private": true,
   "version": "2.0.0",
+  "license": "MIT",
   "type": "module",
   "pi": { "extensions": ["./extension.ts"] },
   "dependencies": {

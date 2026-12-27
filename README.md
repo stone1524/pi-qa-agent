@@ -69,3 +69,7 @@ node pi/checks/offline-rpc.mjs
 - [项目接入、性能预算和持续集成](docs/usage.md)
 - [从需求设计验收条件和回归用例](docs/playbook.md)
 - [Codex 技能入口](SKILL.md)
+
+## 许可证
+
+本项目采用 [MIT 许可证](LICENSE)。第三方依赖沿用各自的许可证。
