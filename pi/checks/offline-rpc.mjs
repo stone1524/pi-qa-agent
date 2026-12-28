@@ -30,7 +30,7 @@ const args = [cli,'--mode','rpc','--no-session','--no-extensions','--no-builtin-
   '--append-system-prompt',join(here,'../agent.md'),'--provider','qa-local-fixture','--model','fixture-vision']
 const proc = spawn(process.execPath,args,{env,cwd:project,windowsHide:true})
 const done = new Promise(resolve => proc.once('close', resolve))
-let stderr = '', calls = 0, toolOK = 0
+let stderr = '', calls = 0, toolOK = 0, replaySummary = false, auditSummary = false, retestSummary = false
 const receipts = []
 proc.stderr.on('data', d => stderr = (stderr + d).slice(-500))
 proc.stdin.on('error', () => {})
@@ -52,7 +52,32 @@ try {
         send('prompt',{message:'OFFLINE_SCAN'})
       }
     }
-    if (ev.type === 'extension_ui_request' && ev.notifyType === 'error') throw Error(ev.message.slice(0,160))
+    if (ev.type === 'extension_ui_request' && ev.notifyType === 'error') {
+      if (!auditSummary || retestSummary || !ev.message.includes('没有可复验的未解决缺陷')) throw Error(ev.message.slice(0,160))
+      assert.match(ev.message,/BLOCKED/)
+      retestSummary=true
+      console.log('PASS · /qa retest empty history')
+      await sleep(150)
+      send('prompt',{message:'/qa vision demo'})
+    }
+    if (ev.type === 'extension_ui_request' && ev.message?.includes('执行 3 项')) {
+      assert.equal(replaySummary,false)
+      assert.match(ev.message,/通过 3.*失败 0.*阻塞 0.*待复核 0/)
+      assert.match(ev.message,/report\.html/)
+      replaySummary=true
+      console.log('PASS · /qa replay summary')
+      await sleep(150)
+      send('prompt',{message:'/qa a11y demo'})
+    }
+    if (ev.type === 'extension_ui_request' && ev.message?.includes('无障碍扫描')) {
+      assert.equal(auditSummary,false)
+      assert.match(ev.message,/^PASS/)
+      assert.match(ev.message,/无障碍扫描 1 \/ 1.*违规 0.*人工复核 0/)
+      auditSummary=true
+      console.log('PASS · /qa a11y summary')
+      await sleep(150)
+      send('prompt',{message:'/qa retest demo'})
+    }
     if (ev.type === 'tool_execution_start') {
       assert.equal(ev.toolName,'qa_auto')
       if (!calls) assert.deepEqual(ev.args,{action:'scan',ref:'demo'})
@@ -66,11 +91,17 @@ try {
       assert.equal(ev.toolName,'qa_auto')
       assert.ok(!ev.isError,ev.result?.content?.[0]?.text?.slice(0,180))
       assert.equal(ev.result.details.status,'PASS',ev.result.details.reason)
-      if (!toolOK) assert.ok(ev.result.details.candidates.length > 0)
+      if (!toolOK) assert.ok(ev.result.details.candidates.some(c=>c.checks.includes('expanded')))
       else {
         const details=ev.result.details
         const suite=JSON.parse(readFileSync(join(dirname(details.file),'suite.json'),'utf8'))
+        assert.ok(readFileSync(details.junit,'utf8').includes('<testsuite '))
         assert.equal(details.generated,3)
+        assert.equal(details.executed,3)
+        assert.equal(details.planned,3)
+        assert.equal(details.capped,true)
+        assert.ok(details.coverage.remaining>0)
+        assert.equal(details.replayConcurrency,1)
         assert.equal(suite.cases[1].steps[0].id,'panel')
       }
       toolOK++
@@ -87,7 +118,7 @@ try {
         assert.equal(toolOK,2)
         console.log(receipts[0])
         await sleep(150)
-        send('prompt',{message:'/qa vision demo'})
+        send('prompt',{message:'/qa replay demo'})
       } else if (receipts.length === 2) {
         assert.match(receipts[1],/^PNG_RECEIVED [1-9]\d*x[1-9]\d* [1-9]\d*$/)
         console.log(receipts[1])
@@ -96,6 +127,8 @@ try {
     }
   }
   assert.equal(receipts.length,2,'Incomplete RPC check. ' + stderr)
+  assert.ok(replaySummary,'Missing /qa replay summary')
+  assert.ok(auditSummary && retestSummary,'Missing new /qa commands')
   assert.equal(toolOK,2)
   console.log('PASS · real Pi tool round trip and vision payload, no live model')
 } finally {

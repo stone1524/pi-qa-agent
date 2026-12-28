@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import { androidStep } from '../android.mjs'
 import { windowsStep } from '../windows/windows.mjs'
+import { identity } from './steps.mjs'
 
 // Only fixed, presentation-only navigation labels can become clicks. The target
 // must still be a dedicated test app. Labels cannot prove application semantics.
@@ -61,10 +62,14 @@ function isKey(key) {
     (validLabel(key) && Object.keys(key).length === 2))
 }
 
-function check(nodes, key, hint, index) {
+function check(nodes, key, hint, index, expected) {
   const found = matches(nodes, key)
-  if (found.length === 1 && visible(found[0])) return { status: 'PASS' }
-  const result = { status: 'FAIL', index, reason: found.length > 1 ? '控件不唯一' : '控件缺失或不可见' }
+  if (found.length === 1 && visible(found[0])) {
+    if ((isKey(hint) && !matches(found,hint).length) || (expected && identity(found[0])!==expected))
+      return { status:'FAIL', index, step:index+1, reason:'控件身份发生变化' }
+    return { status: 'PASS' }
+  }
+  const result = { status: 'FAIL', index, step:index+1, reason: found.length > 1 ? '控件不唯一' : '控件缺失或不可见' }
   // A suggestion is evidence for review. Never silently execute a replacement.
   if (!found.length && isKey(hint)) {
     const candidates = matches(nodes, hint)
@@ -83,7 +88,9 @@ export async function replayNative(target, steps, opts = {}, testAdapter) {
     return blocked('原生用例应为 1 到 40 步，最后一步需有控件断言')
   for (const step of steps) {
     if (!step || typeof step !== 'object') return blocked('步骤格式错误')
-    const { action, ...key } = step
+    const { action, identity:expected, ...key } = step
+    if (expected!==undefined && (!key.id || typeof expected!=='string' || !/^[a-f0-9]{16}$/.test(expected)))
+      return blocked('控件身份记录无效')
     if (action === 'tree' && !Object.keys(key).length) continue
     if (!['expect', 'click'].includes(action) || !isKey(key)) return blocked('不支持的步骤或控件定位器')
     if (action === 'click' && opts.interact !== true) return blocked('当前为只读模式')
@@ -93,13 +100,14 @@ export async function replayNative(target, steps, opts = {}, testAdapter) {
       const nodes = await run({ action: 'tree' })
       if (step.action === 'tree') continue
       const hint = opts.hints?.[index]
-      const result = check(nodes, step, hint, index)
+      const result = check(nodes, step, hint, index, step.identity)
       if (result.status !== 'PASS') return result
       if (step.action !== 'click') continue
       const [n] = matches(nodes, step)
       if (!navigable(n, target.kind) || (hint && !matches([n], hint).length))
         return blocked('界面已变化或目标不属于允许的只读导航按钮')
-      await run(step)
+      const {identity:stamp,...action}=step
+      await run(action)
     }
     return { status: 'PASS' }
   } catch { return interrupted(opts.signal) }

@@ -7,6 +7,8 @@ export function localOrigin(url) {
   return u.origin
 }
 
+export const viewport = target => ({ width: target.width ?? 1100, height: target.height ?? 720 })
+
 export async function openWeb(target, html, auto = {}) {
   const origin = html ? null : localOrigin(target.url)
   const channel = target.channel ?? 'chrome'
@@ -16,7 +18,7 @@ export async function openWeb(target, html, auto = {}) {
   const close = () => auto.browser ? context?.close() : browser.close()
   try {
     context = await browser.newContext({
-      viewport: { width: target.width ?? 1100, height: target.height ?? 720 },
+      viewport: viewport(target),
       deviceScaleFactor: 1, serviceWorkers: 'block', acceptDownloads: false,
       reducedMotion: 'reduce', hasTouch: !!target.touch, isMobile: !!target.touch
     })

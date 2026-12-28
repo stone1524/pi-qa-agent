@@ -6,7 +6,7 @@
 
 ## 先跑一次
 
-推荐使用 Windows、Node.js 24、npm 和已安装的 Google Chrome。命令行演示不需要模型密钥。若要使用自然语言或 `/qa` 命令，还需要安装 Pi Coding Agent，并确保终端可以运行 `pi.cmd`。
+推荐使用 Windows、Node.js 24、npm 和已安装的 Google Chrome。无障碍依赖要求 Node.js 22.12 或更高版本。命令行演示不需要模型密钥。若要使用自然语言或 `/qa` 命令，还需要安装 Pi Coding Agent，并确保终端可以运行 `pi.cmd`。
 
 ```powershell
 git clone https://github.com/stone1524/pi-qa-agent.git
@@ -15,7 +15,7 @@ npm ci --prefix pi --ignore-scripts
 node pi/auto.mjs explore demo
 ```
 
-控制台输出的 `file` 指向本轮 HTML 报告。报告旁的 `suite.json` 包含生成的操作和断言，`report.json` 包含结构化结果。
+控制台输出的 `file` 指向本轮 HTML 报告。报告旁的 `suite.json` 包含生成的操作和断言，`report.json` 包含结构化结果，`junit.xml` 供持续集成读取。已有安装升级后，在仓库根目录重新运行 `npm ci --prefix pi --ignore-scripts`，再打开新的专用 Pi 会话。
 
 启动专用 Pi 会话，扩展只在本次启动时加载。
 
@@ -38,11 +38,25 @@ node pi/auto.mjs explore demo
 | 探索并复验 | `/qa explore demo` | 生成用例，发现状态变化，记录失败步骤 |
 | 模拟不同用户 | `/qa explore demo keyboard` | 可选新手、键盘、熟练用户或触屏模式 |
 | 复验设备矩阵 | `/qa matrix demo` | 在多个浏览器视口执行相同路径 |
+| 首屏无障碍检查 | `/qa a11y demo` | 在本地运行 axe-core，分别列出违规与人工复核项 |
+| 只复验未解决缺陷 | `/qa retest demo` | 沿用原操作和设备，没有待验项时不访问页面 |
 | 视觉回归 | `/qa record demo` 后运行 `/qa compare demo` | 创建初态基线，生成差异图和变化比例 |
 | 稳定性观察 | `/qa soak demo 120` | 记录每轮耗时、异常、执行器资源和页面 JS 堆 |
-| 历史缺陷复验 | `/qa history demo`、`/qa regress demo` | 跟踪修复和再次出现的缺陷 |
+| 全量历史回归 | `/qa history demo`、`/qa regress demo` | 查看历史，网页优先复验未解决项，再检查已修复项 |
 | 视觉模型评审 | `/qa vision demo` | 把一张测试画面交给当前 Pi 视觉模型评审 |
 | 固定业务验收 | `/qa run save`、`/qa suite ci` | 运行已登记的界面流程和项目检查 |
+
+## 怎么判断测得够不够
+
+先看报告中的**未尝试动作**和**实际执行**。一条用例可以在多个设备或模式下执行，因此生成数和执行数可能不同。达到预算时，报告会分别列出受用例数量、深度和步数限制的已知动作。已经执行的检查都通过，仍可能有未探索的路径。
+
+- 点击后才出现的控件会加入后续路径。预算不足时优先安排不同类型的检查。要检查操作后出现的无障碍问题，可在网页目标配置中加 `"accessibility": true`，然后重新探索。
+- 报告按相似症状归组，点击分组可跳到第一条失败记录。展开初探或复跑时间线，可查看实际执行到哪一步、耗时和状态差异。修复后用 `/qa retest` 快速复验，发布前可用 `/qa regress` 再检查历史缺陷。
+- 初探失败而同轮复跑通过，会保留首次失败和步骤。修复后用 `/qa replay` 独立判定。历史中无法核对身份的旧操作会提示复核。
+- 例如普通切换和重复切换都在第一次切换失败，报告保留两次失败执行（`counts.FAIL`），本轮计入一条缺陷（`recordedFailures`），重复命中一次（`changes.duplicate`）。查看当前所有未解决记录用 `history.open`。不同设备、输入方式、前置操作或失败步骤仍分别核对。
+- 浏览器操作超时会显示 `BLOCKED`。请检查页面遮挡、加载和并发负载，解除阻塞后复跑。若另一个任务刚发现新失败，旧任务的通过会提示 `REVIEW`，用 `/qa retest 目标` 再次确认。
+- 同一路径的两个断言先后失败时，历史分别累计。完整复验可以一次确认多处修复，报告的 `fixedCaseIds` 列出对应记录。页面仍忙、复验中断或同轮有相反证据时，先保留原记录。查看 `changes.untracked` 和 `persistenceError` 可核对未能保存的失败。
+- 较慢的页面可以调整 `waitMs`。独立浏览器上下文共用同一后端，重放默认串行。确认测试数据互不干扰后，可设置 `replayConcurrency` 为 2–4。详见[等待、并发和覆盖范围](docs/autonomous.md#网页等待与并发)。
 
 ## 覆盖范围与使用边界
 
@@ -62,9 +76,18 @@ npm --prefix pi test
 node pi/checks/offline-rpc.mjs
 ```
 
+用[并发压力测试](docs/autonomous.md#并发压力测试)核对并行登记、异常退出恢复和浏览器复验。三条命令各自使用独立临时目录。恢复测试会主动终止专用写入子进程并模拟单项写入失败。浏览器测试使用随机本机端口和合成页面。
+
+```powershell
+npm --prefix pi run stress -- --workers 24 --seconds 3600
+npm --prefix pi run stress:recovery -- --workers 24 --seconds 3600
+npm --prefix pi run stress:browser -- --workers 4 --seconds 1800
+```
+
 ## 文档
 
 - [自主探索、设备设置和回归](docs/autonomous.md)
+- [开源项目与商业测试工具的设计参考](docs/testing-references.md)
 - [固定界面用例、OCR 和图像断言](docs/pi.md)
 - [项目接入、性能预算和持续集成](docs/usage.md)
 - [从需求设计验收条件和回归用例](docs/playbook.md)

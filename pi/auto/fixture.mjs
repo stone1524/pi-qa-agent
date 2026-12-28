@@ -1,4 +1,5 @@
 export const fixture = `<!doctype html><html lang="en"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Reading list · Pi QA</title>
 <style>
 *{box-sizing:border-box}body{font:17px system-ui;background:#edf3fa;color:#172f48;margin:0}
 main{max-width:700px;padding:32px 20px;margin:0 auto}h1{letter-spacing:-1px}section{margin:15px 0;border-radius:12px;background:#fff;padding:20px}

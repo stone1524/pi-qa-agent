@@ -1,6 +1,8 @@
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { readJSON, writeJSON } from './targets.mjs'
+import { compactSample } from './steps.mjs'
+import { withWriteLock } from './storage.mjs'
 
 // 跨项目复用只传检查类别，隔离各项目控件名、测试输入和操作序列。
 const names=['narrow-layout','keyboard-focus','field-value','browser-errors','repeated-toggle']
@@ -16,6 +18,9 @@ export function patterns(base,root) {
   return [...result]
 }
 export function updatePatterns(base,root,defects) {
+  return withWriteLock(base,()=>mergePatterns(base,root,defects))
+}
+function mergePatterns(base,root,defects) {
   const file=join(base,'qa-patterns.json')
   const checks=new Set(patterns(base,root))
   for(const item of defects) {
@@ -40,11 +45,12 @@ export function transfer(checks,cases) {
       if(!c)continue
       const {value, ...loc}=c.steps[0]
       const steps=check==='keyboard-focus'?[{...loc,action:'focused'}]:
-        [{...loc,value:'QA 42'},{...loc,action:'checkValue',value:'QA 42'}]
+        [{...loc,value:compactSample(value)},{...loc,action:'checkValue',value:compactSample(value)}]
       tasks.push({...generic,steps,hints:c.hints})
     }
     if(check==='repeated-toggle') {
-      const c=cases.find(c=>c.steps[0].action==='click' && c.steps[1]?.action==='toggle')
+      const c=cases.find(c=>c.steps[0].action==='click' && c.steps[1]?.action==='toggle' &&
+        ['checkbox','switch'].includes(c.hints?.[0]?.role))
       if(!c)continue
       const [click,toggle]=c.steps
       tasks.push({...generic,steps:[click,toggle,click,{...toggle,checked:!toggle.checked}],

@@ -13,6 +13,9 @@ try {
   if(result.status==='PASS' && process.env.QA_METRICS_FILE && result.checks!==undefined) {
     writeFileSync(process.env.QA_METRICS_FILE,JSON.stringify({
       checks:result.checks,passed:result.counts.PASS,failures:result.counts.FAIL,
+      generated:result.generated,executed:result.executed,planned:result.planned,
+      elapsed_ms:result.elapsedMs,discovery_ms:result.discoveryMs,replay_ms:result.replayMs,
+      ...(result.coverage?{unattempted_actions:result.coverage.remaining,coverage_limited:Number(result.capped)}:{}),
       ...(result.states!==undefined?{states:result.states}:{}),
       ...(result.soak?{p95_ms:result.soak.p95Ms,iterations:result.soak.iterations}:{}),
       ...(result.ratio!==undefined?{changed_ratio:result.ratio}:{})
